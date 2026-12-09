@@ -9,6 +9,7 @@ from uuid import uuid4
 
 import joblib
 import numpy as np
+from sklearn import __version__ as SKLEARN_VERSION
 from gensim.corpora import Dictionary
 from gensim.models import CoherenceModel
 from sklearn.decomposition import LatentDirichletAllocation
@@ -144,7 +145,7 @@ def train(corpus):
                     selection='Peringkat gabungan C_v 40%, perplexity 25%, diversity 20%, coverage 15%; tinjauan analis diperlukan',
                     selected_experiment=best['experiment'], random_state=SEED, corpus_size=len(corpus),
                     max_iter=int(os.getenv('LDA_MAX_ITER', '10')), ngram_range=[1,2], coherence_window_size=110,
-                    sklearn_version=__import__('sklearn').__version__)
+                    sklearn_version=SKLEARN_VERSION)
     for item in evaluations:
         item['selected'] = item is best
     folder = MODEL_ROOT / version
@@ -167,7 +168,7 @@ def load_active():
     if not row:
         return None
     metadata = row[0]
-    if metadata.get('sklearn_version') != __import__('sklearn').__version__:
+    if metadata.get('sklearn_version') != SKLEARN_VERSION:
         raise RuntimeError('Versi scikit-learn berbeda dari artifact; gunakan dependency yang sama atau --retrain')
     folder = MODEL_ROOT / metadata['model_version']
     if not (folder / 'model.joblib').exists() or not (folder / 'vectorizer.joblib').exists():
@@ -183,8 +184,14 @@ def main(retrain=False):
         raise ValueError('Corpus LDA kosong; jalankan preprocessing news terlebih dahulu')
     active = None if retrain else load_active()
     age_limit = int(os.getenv('LDA_RETRAIN_DAYS', '30'))
-    expired = active and age_limit > 0 and (datetime.now(timezone.utc) - datetime.fromisoformat(active[2]['trained_at'])).days >= age_limit
-    needs_training = not active or expired or active[2]['preprocessing_signature'] != signature()
+    needs_training = active is None
+    if active:
+        metadata = active[2]
+        trained_at = datetime.fromisoformat(metadata['trained_at'])
+        age_days = (datetime.now(timezone.utc) - trained_at).days
+        expired = age_limit > 0 and age_days >= age_limit
+        rules_changed = metadata['preprocessing_signature'] != signature()
+        needs_training = expired or rules_changed
     if needs_training:
         model, vectorizer, metadata = train(corpus)
     else:

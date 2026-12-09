@@ -9,12 +9,13 @@ RUN pip install --no-cache-dir "apache-airflow==${AIRFLOW_VERSION}" \
 USER root
 COPY requirements.txt /tmp/requirements-pipeline.txt
 COPY docker/setup_nlp.py /tmp/setup_nlp.py
-RUN python -m venv /opt/pipeline && /opt/pipeline/bin/pip install --no-cache-dir -r /tmp/requirements-pipeline.txt
-RUN /opt/pipeline/bin/python /tmp/setup_nlp.py
-ENV NLTK_DATA=/root/nltk_data
-RUN mkdir -p /opt/nlp_resources && cp -r /root/nltk_data /opt/nlp_resources/ && chmod -R a+rX /opt/nlp_resources
-ENV NLTK_DATA=/opt/nlp_resources/nltk_data
-RUN chmod -R a+rX /opt/pipeline /root/.cache/huggingface && cp -r /root/.cache/huggingface /opt/nlp_resources/huggingface
-ENV HF_HOME=/opt/nlp_resources/huggingface
+# Simpan resource langsung di lokasi yang dapat dibaca pengguna airflow.
+ENV NLTK_DATA=/opt/nlp_resources/nltk_data \
+    HF_HOME=/opt/nlp_resources/huggingface
+RUN python -m venv /opt/pipeline \
+    && /opt/pipeline/bin/pip install --no-cache-dir -r /tmp/requirements-pipeline.txt \
+    && mkdir -p "$NLTK_DATA" "$HF_HOME" \
+    && /opt/pipeline/bin/python /tmp/setup_nlp.py \
+    && chmod -R a+rX /opt/pipeline /opt/nlp_resources
 ENV HF_HUB_OFFLINE=1
 USER airflow

@@ -15,6 +15,7 @@ SOURCES = {
     'distribution': 'nusantaratv_document_topics.csv',
     'evaluation': 'nusantaratv_model_evaluations.csv',
 }
+FILTER_FIELDS = ['publication_date', 'author', 'topic_name', 'title', 'is_noun']
 INTEGERS = {'article_count','topic_index','distribution_topic_index','year','quarter','published_hour',
             'word_count','cleaned_word_count','word_rank','n_topics','occupied_topics'}
 REALS = {'probability','dominant_topic_probability','word_probability','article_share','coherence_cv',
@@ -23,7 +24,13 @@ REALS = {'probability','dominant_topic_probability','word_probability','article_
 
 # Jenis data eksplisit menjaga ID dan versi model sebagai string.
 def column_type(name):
-    return 'integer' if name in INTEGERS else 'real' if name in REALS else 'date' if name == 'publication_date' else 'string'
+    if name in INTEGERS:
+        return 'integer'
+    if name in REALS:
+        return 'real'
+    if name == 'publication_date':
+        return 'date'
+    return 'string'
 
 
 # Dimensi numerik tidak berubah menjadi measure saat dipakai dalam worksheet.
@@ -79,13 +86,15 @@ def worksheet(parent, name, source, fields, rows, cols, mark, encodings, active)
     ET.SubElement(ET.SubElement(view,'datasources'),'datasource',caption=source,name=source)
     dependencies=ET.SubElement(view,'datasource-dependencies',datasource=source)
     used=set(rows+cols+[value for _,value in encodings])
-    used.update((field,'None') for field in ['model_version','publication_date','author','topic_name','title','is_noun'] if field in fields)
+    used.update((field,'None') for field in ['model_version', *FILTER_FIELDS] if field in fields)
     refs={}
+    added_fields=set()
     for field, derivation in sorted(used):
         dtype=column_type(field)
         quantitative=derivation!='None' or dtype=='date'
         instance=f'[{"ctd" if derivation=="CountD" else derivation.lower()}:{field}:{"qk" if quantitative else "nk"}]'
-        if not any(c.get('name')=='['+field+']' for c in dependencies.findall('column')):
+        if field not in added_fields:
+            added_fields.add(field)
             ET.SubElement(dependencies,'column',datatype=dtype,name='['+field+']',role='measure' if is_measure(field) else 'dimension',
                           type='quantitative' if is_measure(field) else 'ordinal' if dtype=='date' else 'nominal')
         ET.SubElement(dependencies,'column-instance',column='['+field+']',derivation=derivation,
@@ -94,7 +103,7 @@ def worksheet(parent, name, source, fields, rows, cols, mark, encodings, active)
     if 'model_version' in fields:
         f=ET.SubElement(view,'filter',{'class':'categorical','column':refs['model_version','None']})
         ET.SubElement(f,'groupfilter',function='member',level='[none:model_version:nk]',member='"'+active+'"')
-    for field in ['publication_date','author','topic_name','title','is_noun']:
+    for field in FILTER_FIELDS:
         if field in fields:
             f=ET.SubElement(view,'filter',{'class':'categorical','column':refs[field,'None']})
             ET.SubElement(f,'groupfilter',function='all',level=refs[field,'None'].split('].',1)[1])
@@ -168,7 +177,7 @@ def main():
             'Topik Paling Banyak Dibahas','Keyword Setiap Topik','Word Cloud Setiap Topik','Probabilitas Artikel dan Topik',
             'Penulis Paling Aktif','Topik Berdasarkan Penulis','Daftar Artikel per Topik','Coherence berdasarkan K',
             'Perplexity berdasarkan K','Topic Diversity berdasarkan K']
-    for title,(key,rows,cols,mark,encodings) in zip(titles,specs):
+    for title,(key,rows,cols,mark,encodings) in zip(titles, specs, strict=True):
         source,fields=sources[key]
         worksheet(sheets,title,source,fields,rows,cols,mark,encodings,active)
     dashboards=ET.SubElement(root,'dashboards')
@@ -182,8 +191,9 @@ def main():
         ET.SubElement(dashboard,'style')
         ET.SubElement(dashboard,'size',maxheight='900',maxwidth='1400',minheight='900',minwidth='1400',**{'sizing-mode':'fixed'})
         zones=ET.SubElement(dashboard,'zones')
+        row_count=(len(names)+1)//2
+        height=100000//row_count
         for index,title in enumerate(names):
-            height=100000//((len(names)+1)//2)
             ET.SubElement(zones,'zone',name=title,id=str(index+1),x=str((index%2)*50000),
                           y=str((index//2)*height),w='50000',h=str(height))
         window=ET.SubElement(windows,'window',{'class':'dashboard','maximized':'true','name':name})
@@ -192,11 +202,11 @@ def main():
             ET.SubElement(ET.SubElement(viewpoints,'viewpoint',name=title),'zoom',type='entire-view')
     add_story(dashboards, windows, groups)
     # Kartu filter tersedia di worksheet untuk tanggal, penulis, topik, dan versi.
-    for title,(key,*_) in zip(titles,specs):
+    for title,(key,*_) in zip(titles, specs, strict=True):
         source,fields=sources[key]
         window=ET.SubElement(windows,'window',{'class':'worksheet','name':title})
         strip=ET.SubElement(ET.SubElement(ET.SubElement(window,'cards'),'edge',name='right'),'strip',size='180')
-        for field in ['model_version','publication_date','author','topic_name','title','is_noun']:
+        for field in ['model_version', *FILTER_FIELDS]:
             if field in fields:
                 suffix='qk' if column_type(field)=='date' else 'nk'
                 ET.SubElement(strip,'card',type='filter',column=f'[{source}].[none:{field}:{suffix}]')

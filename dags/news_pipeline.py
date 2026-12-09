@@ -72,9 +72,8 @@ transformation = make_dag("ntv_03_transformation", [
     ("transform_silver", "src.transformation.transform_silver"),
 ], next_dag="ntv_04_analytics")
 
-# 4. Analisis topik LDA dan siapkan hasil visualisasi.
+# 4. Analisis topik LDA dan ekspor CSV untuk Tableau.
 analytics = make_dag("ntv_04_analytics", [
     ("topic_modeling", "src.analytics.topic_modeling"),
     ("validate_and_export", "src.analytics.export_analytics"),
-    ("visualize_topics", "src.analytics.visualize_topics"),
 ])

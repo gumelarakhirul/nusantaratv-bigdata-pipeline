@@ -32,7 +32,7 @@ Task pemicu dapat berstatus Deferred saat menunggu DAG berikutnya selesai.
 | `ntv_01_crawling` | `collect_urls` -> `scrape_details` |
 | `ntv_02_ingestion` | `initialize_schema` -> `ingest_articles` |
 | `ntv_03_transformation` | `transform_silver` |
-| `ntv_04_analytics` | `topic_modeling` -> `validate_and_export` -> `visualize_topics` |
+| `ntv_04_analytics` | `topic_modeling` -> `validate_and_export` |
 
 Airflow memakai Python bawaannya untuk orkestrasi. Script NLP berjalan dengan
 `/opt/pipeline/bin/python` di lingkungan terpisah agar dependensinya kompatibel.
@@ -131,10 +131,6 @@ Artifact per versi disimpan di `data/models/<model_version>/`:
 model.joblib
 vectorizer.joblib
 metadata.json
-visualizations/
-  intertopic_distance.html
-  model_evaluation.png
-  topic_<index>_wordcloud.png
 ```
 
 Model aktif ditentukan `gold.model_activation`. Artifact merupakan pasangan
@@ -235,11 +231,7 @@ satu baris untuk setiap topik. Gunakan dataset satu-artikel untuk tren/penulis.
 Word cloud menggambarkan bobot kata model per topik, bukan frekuensi global.
 
 Di Tableau, refresh seluruh sumber setelah exporter selesai. Refresh manual.
-Word cloud membaca bobot dari Gold. pyLDAvis memakai artifact model yang
-terdaftar di Gold dan distribusi dokumen dari bridge Gold. Peta jarak topik dibuka di browser melalui
-`data/models/<versi>/visualizations/intertopic_distance.html`; ini artifact
-pyLDAvis untuk melihat jarak antartopik. Urutannya mengikuti indeks model.
-Nomor pada pyLDAvis dimulai dari 1: nomor 1 pada peta sesuai `topic_index=0` di Gold.
+Seluruh visualisasi disajikan di dashboard dan Story Tableau.
 
 Workbook `Tableau Big Data.twb` dan CSV kategori lama tidak ditimpa.
 Untuk membuat kembali workbook LDA pada laptop sendiri:
@@ -264,7 +256,6 @@ Training ulang eksplisit, lalu ekspor dan visualisasi:
 ```powershell
 docker compose exec -w /opt/project airflow /opt/pipeline/bin/python -m src.analytics.topic_modeling --retrain
 docker compose exec -w /opt/project airflow /opt/pipeline/bin/python -m src.analytics.export_analytics
-docker compose exec -w /opt/project airflow /opt/pipeline/bin/python -m src.analytics.visualize_topics
 ```
 
 Ekspor saja di laptop lain yang menggunakan Neon sama:
@@ -284,21 +275,6 @@ docker compose exec airflow python /opt/project/config/start_airflow.py dags lis
 Setelah mengubah `.env`, jalankan `docker compose up -d` ketika tidak ada task
 aktif. Untuk berhenti gunakan `docker compose stop`. Jangan menghapus volume
 atau data untuk melakukan pembaruan aplikasi.
-
-## Pengujian
-
-Untuk Python lokal gunakan versi 3.12:
-
-```powershell
-python -m pip install -r requirements.txt
-python docker/setup_nlp.py
-python -B -m unittest discover -s tests -v
-python -m src.analytics.export_analytics --check
-```
-
-Unit test tidak mengubah database. Validasi warehouse hanya-baca. Pengujian
-migrasi, ingestion, training, dan inference harus dilakukan pada branch Neon
-sementara terlebih dahulu. Jangan menunjuk pengujian mutasi ke database utama.
 
 ## Struktur file
 
@@ -326,7 +302,6 @@ src/analytics/
   topic_modeling.py              training, evaluasi, versioning, dan inference
   label_topics.py               penamaan topik oleh analis
   export_analytics.py           validasi Gold, CSV, dan manifest
-  visualize_topics.py           pyLDAvis, evaluasi, dan word cloud
 sql/staging/
   01_create_schemas.sql          schema database
   02_create_articles.sql        tabel artikel masuk
@@ -344,8 +319,6 @@ sql/gold/
   06_tableau_queries.sql         query baca untuk Tableau dan peninjauan
 scripts/
   build_tableau_lda.py           pembuat workbook LDA terpisah
-tests/
-  test_pipeline.py              pengujian aturan pipeline
 requirements.txt                dependensi environment pipeline
 docker-compose.yml              layanan, port, dan volume
 .env.example                    template konfigurasi
@@ -435,7 +408,6 @@ Pemeriksaan aktual:
 - Seluruh 977 artikel awal dipertahankan. Uji Airflow menambah empat news aktual: total 981 artikel staging (747 news dan 234 kategori lainnya).
 - Pengulangan Silver pada database utama memproses 0 artikel; inference memproses 0 artikel.
 - Image Docker berhasil dibangun; keempat DAG diimpor dan menyelesaikan rantai aktual dengan status Success. Satu jadwal tertunda dan jadwal hari ini dijalankan dengan target uji dua artikel per run; konfigurasi kemudian dikembalikan ke 100 artikel.
-- pyLDAvis, grafik evaluasi, dan lima word cloud berhasil dibuat.
 - Workbook LDA memiliki 15 worksheet dan 4 dashboard; XML dan sumber CSV diperiksa, tampilan akhir belum diuji melalui GUI Tableau.
 
 Peringatan resource POS lintas versi dicatat pada `metadata.json`. Corpus,

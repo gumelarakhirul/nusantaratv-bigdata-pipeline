@@ -18,6 +18,8 @@ def canonical_url(value):
 # Kategori hanya menjadi metadata penyaringan, bukan label pembelajaran.
 def is_news(url, category="news"):
     try:
-        return canonical_url(url).split("/")[-2] == "news" and str(category).strip().lower() == "news"
+        path_category = canonical_url(url).split("/")[-2]
+        category = str(category).strip().lower()
+        return path_category == "news" and category == "news"
     except (ValueError, TypeError):
         return False

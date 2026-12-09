@@ -87,10 +87,9 @@ di folder tersebut. CSV dan file model lokal tidak ikut dibagikan melalui Git.
 | `config/` | Koneksi database dan pengaturan startup Airflow. |
 | `sql/` | Struktur tabel dan query analitik. |
 | `docker/` | Lingkungan Python dan dependensi. |
-| `data/` | Artikel mentah, file model, dan hasil ekspor. |
+| `data/` | Artikel mentah, model LDA, dan CSV Tableau. |
 | `tableau/` | Workbook dashboard dan Story. |
-| `scripts/` | Pembuatan workbook dan pemeriksaan warehouse. |
-| `tests/` | Pengujian kode pipeline. |
+| `scripts/` | Pembuatan workbook Tableau. |
 
 Penjelasan teknis, metode evaluasi, dan perintah tambahan tersedia di
 [detail pipeline](docs/detail_pipeline.md).
