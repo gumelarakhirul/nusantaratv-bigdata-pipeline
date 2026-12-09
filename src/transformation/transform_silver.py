@@ -6,7 +6,7 @@ from contextlib import suppress
 from datetime import datetime
 from psycopg2.extras import Json, execute_values
 from config.database import get_connection
-from config.article_urls import is_news
+from src.article_urls import is_news
 from src.transformation.nlp_preprocessing import preprocess, signature
 
 SOURCE_QUERY = """SELECT article_id,title,content,description,category,author,

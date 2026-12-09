@@ -112,7 +112,35 @@ def worksheet(parent, name, source, fields, rows, cols, mark, encodings, active)
     ET.SubElement(sheet,'simple-id',uuid='{'+str(uuid4()).upper()+'}')
 
 
-# Quatre dashboards sÃƒÆ’Ã†â€™Ãƒâ€ Ã¢â‚¬â„¢ÃƒÆ’Ã¢â‚¬Â ÃƒÂ¢Ã¢â€šÂ¬Ã¢â€žÂ¢ÃƒÆ’Ã†â€™ÃƒÂ¢Ã¢â€šÂ¬Ã…Â¡ÃƒÆ’Ã¢â‚¬Å¡Ãƒâ€šÃ‚Â©parent lecture ÃƒÆ’Ã†â€™Ãƒâ€ Ã¢â‚¬â„¢ÃƒÆ’Ã¢â‚¬Â ÃƒÂ¢Ã¢â€šÂ¬Ã¢â€žÂ¢ÃƒÆ’Ã†â€™ÃƒÂ¢Ã¢â€šÂ¬Ã…Â¡ÃƒÆ’Ã¢â‚¬Å¡Ãƒâ€šÃ‚Â©ditoriale, articles, mots et ÃƒÆ’Ã†â€™Ãƒâ€ Ã¢â‚¬â„¢ÃƒÆ’Ã¢â‚¬Â ÃƒÂ¢Ã¢â€šÂ¬Ã¢â€žÂ¢ÃƒÆ’Ã†â€™ÃƒÂ¢Ã¢â€šÂ¬Ã…Â¡ÃƒÆ’Ã¢â‚¬Å¡Ãƒâ€šÃ‚Â©valuation.
+# Merangkai dashboard menjadi langkah presentasi yang berurutan.
+def add_story(dashboards, windows, groups):
+    name = 'Story Analisis Berita Nusantara TV'
+    story = ET.SubElement(dashboards, 'dashboard', name=name, type='storyboard')
+    title = ET.SubElement(ET.SubElement(ET.SubElement(story, 'layout-options'), 'title'), 'formatted-text')
+    ET.SubElement(title, 'run', bold='true', fontsize='20', fontcolor='#234E70').text = name
+    ET.SubElement(story, 'style')
+    ET.SubElement(story, 'size', maxheight='1060', maxwidth='1400', minheight='1060', minwidth='1400')
+    zones = ET.SubElement(story, 'zones')
+    base = ET.SubElement(zones, 'zone', id='1', **{'type-v2':'layout-basic'}, x='0', y='0', w='100000', h='100000')
+    flow = ET.SubElement(base, 'zone', id='2', **{'type-v2':'layout-flow', 'param':'vert', 'removable':'false'}, x='0', y='0', w='100000', h='100000')
+    ET.SubElement(flow, 'zone', id='3', **{'type-v2':'title'}, x='0', y='0', w='100000', h='5000')
+    ET.SubElement(flow, 'zone', id='4', **{'type-v2':'flipboard-nav', 'paired-zone-id':'5', 'fixed-size':'105', 'is-fixed':'true', 'removable':'false'}, x='0', y='5000', w='100000', h='10000')
+    content = ET.SubElement(flow, 'zone', id='5', **{'type-v2':'flipboard', 'paired-zone-id':'4', 'removable':'false'}, x='0', y='15000', w='100000', h='85000')
+    flipboard = ET.SubElement(content, 'flipboard', **{'active-id':'1', 'nav-type':'caption', 'show-nav-arrows':'true'})
+    points = ET.SubElement(flipboard, 'story-points')
+    captions = [
+        '1. Ringkasan: berapa berita dan topik yang ditemukan, serta bagaimana trennya?',
+        '2. Interpretasi: kata apa yang membentuk topik dan siapa penulisnya?',
+        '3. Pendalaman: baca artikel dan bandingkan probabilitas setiap topik.',
+        '4. Evaluasi: bandingkan coherence, perplexity, dan keragaman sebelum menilai model.',
+    ]
+    for index, ((dashboard, _), caption) in enumerate(zip(groups, captions), 1):
+        ET.SubElement(points, 'story-point', id=str(index), caption=caption, **{'captured-sheet':dashboard})
+    ET.SubElement(story, 'simple-id', uuid='{'+str(uuid4()).upper()+'}')
+    ET.SubElement(windows, 'window', {'class':'dashboard', 'name':name, 'maximized':'true'})
+
+
+# Membuat worksheet, dashboard, dan Story dari CSV hasil pipeline.
 def main():
     active=json.loads((DATA/'manifest.json').read_text())['active_model_version']
     root=ET.Element('workbook',{'original-version':'18.1','source-build':'2026.3.0','source-platform':'win','version':'18.1'})
@@ -149,8 +177,10 @@ def main():
     windows=ET.SubElement(root,'windows',{'source-height':'51'})
     for name,names in groups:
         dashboard=ET.SubElement(dashboards,'dashboard',name=name)
+        heading=ET.SubElement(ET.SubElement(ET.SubElement(dashboard,'layout-options'),'title'),'formatted-text')
+        ET.SubElement(heading,'run',bold='true',fontsize='20',fontcolor='#234E70').text=name
         ET.SubElement(dashboard,'style')
-        ET.SubElement(dashboard,'size',maxheight='1200',maxwidth='1400',minheight='1200',minwidth='1400',**{'sizing-mode':'fixed'})
+        ET.SubElement(dashboard,'size',maxheight='900',maxwidth='1400',minheight='900',minwidth='1400',**{'sizing-mode':'fixed'})
         zones=ET.SubElement(dashboard,'zones')
         for index,title in enumerate(names):
             height=100000//((len(names)+1)//2)
@@ -160,6 +190,7 @@ def main():
         viewpoints=ET.SubElement(window,'viewpoints')
         for title in names:
             ET.SubElement(ET.SubElement(viewpoints,'viewpoint',name=title),'zoom',type='entire-view')
+    add_story(dashboards, windows, groups)
     # Kartu filter tersedia di worksheet untuk tanggal, penulis, topik, dan versi.
     for title,(key,*_) in zip(titles,specs):
         source,fields=sources[key]

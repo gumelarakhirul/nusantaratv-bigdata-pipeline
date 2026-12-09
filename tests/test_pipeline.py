@@ -3,7 +3,7 @@ import unittest
 from unittest.mock import patch, Mock
 import numpy as np
 from bs4 import BeautifulSoup
-from config.article_urls import canonical_url, is_news
+from src.article_urls import canonical_url, is_news
 from src.crawling import crawler
 from src.analytics.topic_modeling import validate_probabilities, select_candidate
 from src.transformation import nlp_preprocessing as nlp

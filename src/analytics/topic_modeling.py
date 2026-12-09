@@ -70,6 +70,14 @@ def select_candidate(evaluations):
     return max(evaluations, key=lambda item: (item['selection_score'], -item['n_topics']))
 
 
+# Gunakan pengaturan LDA yang sama saat eksperimen dan training final.
+def create_model(n_topics):
+    return LatentDirichletAllocation(
+        n_components=n_topics, random_state=SEED,
+        max_iter=int(os.getenv('LDA_MAX_ITER', '10')), n_jobs=1,
+    )
+
+
 # Eksperimen memakai split tetap; vocabulary hanya dipelajari dari data training.
 def train(corpus):
     logging.getLogger('gensim').setLevel(logging.WARNING)
@@ -102,8 +110,7 @@ def train(corpus):
             if n_topics > min(x_train.shape):
                 logging.warning('Lewati K=%s: corpus/vocabulary terlalu kecil', n_topics)
                 continue
-            model = LatentDirichletAllocation(n_components=n_topics, random_state=SEED,
-                                             max_iter=int(os.getenv('LDA_MAX_ITER', '10')), n_jobs=1)
+            model = create_model(n_topics)
             model.fit(x_train)
             terms = topic_terms(model, vectorizer)
             topics = [[word for word, _ in topic] for topic in terms]
@@ -127,8 +134,7 @@ def train(corpus):
     # Latih model final pada corpus lengkap setelah pemilihan; metrik tetap dari held-out.
     vectorizer = CountVectorizer(ngram_range=(1, 2), min_df=best['min_df'], max_df=best['max_df'])
     matrix = vectorizer.fit_transform(documents)
-    model = LatentDirichletAllocation(n_components=best['n_topics'], random_state=SEED,
-                                     max_iter=int(os.getenv('LDA_MAX_ITER', '10')), n_jobs=1).fit(matrix)
+    model = create_model(best['n_topics']).fit(matrix)
     version = datetime.now(timezone.utc).strftime('%Y%m%dT%H%M%SZ') + '-' + uuid4().hex[:8]
     metadata = dict(model_version=version, n_topics=best['n_topics'], coherence_corpus='training split',
                     trained_at=datetime.now(timezone.utc).isoformat(), preprocessing_signature=signature(),

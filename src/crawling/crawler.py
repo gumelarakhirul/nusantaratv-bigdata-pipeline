@@ -20,7 +20,7 @@ from urllib3.util.retry import Retry
 BASE_DIR = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(BASE_DIR))
 from config.database import get_connection
-from config.article_urls import canonical_url, is_news
+from src.article_urls import canonical_url, is_news
 
 BASE_URL = 'https://www.nusantaratv.com'
 LOADMORE_URL = BASE_URL + '/loadmore/load_data'

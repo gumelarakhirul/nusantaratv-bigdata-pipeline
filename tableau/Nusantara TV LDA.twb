@@ -1226,7 +1226,7 @@
         <rows />
         <cols />
       </table>
-      <simple-id uuid="{B3618583-95EB-4B76-B36D-FC4790D53F93}" />
+      <simple-id uuid="{C13D4866-E69B-47FD-9520-96F52C78A0E9}" />
     </worksheet>
     <worksheet name="Total Topik">
       <layout-options>
@@ -1271,7 +1271,7 @@
         <rows />
         <cols />
       </table>
-      <simple-id uuid="{93E3017D-A3C1-4D53-A8AE-7B0C1C074FB9}" />
+      <simple-id uuid="{FF05BAC7-B6C2-4A3C-A7B5-1043B6903CBB}" />
     </worksheet>
     <worksheet name="Distribusi Artikel per Topik">
       <layout-options>
@@ -1330,7 +1330,7 @@
         <rows>[federated.lda_news].[none:topic_name:nk]</rows>
         <cols>[federated.lda_news].[ctd:news_id:qk]</cols>
       </table>
-      <simple-id uuid="{F0DDB4BF-18F2-4B3E-BBF8-4FDEECFA7A7F}" />
+      <simple-id uuid="{6CAB34EC-C76E-4B30-8227-F3C721E89112}" />
     </worksheet>
     <worksheet name="Persentase Topik">
       <layout-options>
@@ -1374,7 +1374,7 @@
         <rows>[federated.lda_topics].[none:topic_name:nk]</rows>
         <cols>[federated.lda_topics].[sum:article_share:qk]</cols>
       </table>
-      <simple-id uuid="{30FD4647-C3B7-4FB1-9914-B7826DCBD427}" />
+      <simple-id uuid="{F25A4BDF-8E78-45F1-9B46-30E2EF9E157F}" />
     </worksheet>
     <worksheet name="Tren Topik Berita">
       <layout-options>
@@ -1434,7 +1434,7 @@
         <rows>[federated.lda_news].[ctd:news_id:qk]</rows>
         <cols>[federated.lda_news].[none:publication_date:qk]</cols>
       </table>
-      <simple-id uuid="{ACECDD31-6FB3-4443-A99D-05799FA558AF}" />
+      <simple-id uuid="{F48DA14B-C9DE-4109-A940-7D829FD156FE}" />
     </worksheet>
     <worksheet name="Topik Paling Banyak Dibahas">
       <layout-options>
@@ -1478,7 +1478,7 @@
         <rows>[federated.lda_topics].[none:topic_name:nk]</rows>
         <cols>[federated.lda_topics].[sum:article_count:qk]</cols>
       </table>
-      <simple-id uuid="{FE4FFBDB-854E-42CC-AF63-E8BA4903D826}" />
+      <simple-id uuid="{2104757E-3A2B-4888-92F3-A3FAA4661739}" />
     </worksheet>
     <worksheet name="Keyword Setiap Topik">
       <layout-options>
@@ -1529,7 +1529,7 @@
         <rows>[federated.lda_keywords].[none:topic_name:nk] / [federated.lda_keywords].[none:keyword:nk]</rows>
         <cols>[federated.lda_keywords].[sum:word_probability:qk]</cols>
       </table>
-      <simple-id uuid="{147C20E2-F49E-46BB-9516-3DC7A34690F5}" />
+      <simple-id uuid="{CE76FA82-2CBE-407F-AB83-ED78E491A9C5}" />
     </worksheet>
     <worksheet name="Word Cloud Setiap Topik">
       <layout-options>
@@ -1583,7 +1583,7 @@
         <rows />
         <cols>[federated.lda_keywords].[none:topic_name:nk]</cols>
       </table>
-      <simple-id uuid="{2B54DB73-42C1-4237-9343-FAA52459A745}" />
+      <simple-id uuid="{BE904AAE-E167-4BAA-9A51-1FCB1566FD88}" />
     </worksheet>
     <worksheet name="Probabilitas Artikel dan Topik">
       <layout-options>
@@ -1647,7 +1647,7 @@
         <rows>[federated.lda_distribution].[none:news_id:nk] / [federated.lda_distribution].[none:title:nk]</rows>
         <cols>[federated.lda_distribution].[none:distribution_topic_name:nk]</cols>
       </table>
-      <simple-id uuid="{99506810-B320-494D-AAA6-8289E87F8C8E}" />
+      <simple-id uuid="{1F2FF0D4-F6F1-4975-B126-3D14AAB78614}" />
     </worksheet>
     <worksheet name="Penulis Paling Aktif">
       <layout-options>
@@ -1706,7 +1706,7 @@
         <rows>[federated.lda_news].[none:author:nk]</rows>
         <cols>[federated.lda_news].[ctd:news_id:qk]</cols>
       </table>
-      <simple-id uuid="{E30D14A8-8477-44BA-B9C8-2D7F652FB888}" />
+      <simple-id uuid="{2DB4B572-7C91-4D11-A048-E26F978A0481}" />
     </worksheet>
     <worksheet name="Topik Berdasarkan Penulis">
       <layout-options>
@@ -1767,7 +1767,7 @@
         <rows>[federated.lda_news].[none:author:nk]</rows>
         <cols>[federated.lda_news].[none:topic_name:nk]</cols>
       </table>
-      <simple-id uuid="{C164E8FE-0840-4D5A-99DE-ACF15224EEC8}" />
+      <simple-id uuid="{5FE5D72D-6171-443E-974E-11C3E4A92FE0}" />
     </worksheet>
     <worksheet name="Daftar Artikel per Topik">
       <layout-options>
@@ -1829,7 +1829,7 @@
         <rows>[federated.lda_news].[none:topic_name:nk] / [federated.lda_news].[none:news_id:nk] / [federated.lda_news].[none:title:nk]</rows>
         <cols />
       </table>
-      <simple-id uuid="{BE9F2B48-EEBB-438A-8A95-53D647C3147C}" />
+      <simple-id uuid="{833ECDF1-8A10-441E-9F0A-0528B0EF7CF9}" />
     </worksheet>
     <worksheet name="Coherence berdasarkan K">
       <layout-options>
@@ -1873,7 +1873,7 @@
         <rows>[federated.lda_evaluation].[avg:coherence_cv:qk]</rows>
         <cols>[federated.lda_evaluation].[none:n_topics:nk]</cols>
       </table>
-      <simple-id uuid="{9D3AE811-E2BD-40FF-BF44-719260FDA4E1}" />
+      <simple-id uuid="{A96BD4C2-EDB4-404B-A5AE-0A07C4547CD7}" />
     </worksheet>
     <worksheet name="Perplexity berdasarkan K">
       <layout-options>
@@ -1917,7 +1917,7 @@
         <rows>[federated.lda_evaluation].[avg:perplexity:qk]</rows>
         <cols>[federated.lda_evaluation].[none:n_topics:nk]</cols>
       </table>
-      <simple-id uuid="{0A893EC8-8FC0-483A-BA80-00E44E0C3120}" />
+      <simple-id uuid="{BB38103B-4C29-402F-B9BD-332CE1F08734}" />
     </worksheet>
     <worksheet name="Topic Diversity berdasarkan K">
       <layout-options>
@@ -1961,13 +1961,20 @@
         <rows>[federated.lda_evaluation].[avg:topic_diversity:qk]</rows>
         <cols>[federated.lda_evaluation].[none:n_topics:nk]</cols>
       </table>
-      <simple-id uuid="{955B5FB0-BCFD-4DF0-A9E3-E842F1E07A37}" />
+      <simple-id uuid="{D7CC1521-5465-4E47-802A-C3C2A2775BF1}" />
     </worksheet>
   </worksheets>
   <dashboards>
     <dashboard name="Ringkasan Topik">
+      <layout-options>
+        <title>
+          <formatted-text>
+            <run bold="true" fontsize="20" fontcolor="#234E70">Ringkasan Topik</run>
+          </formatted-text>
+        </title>
+      </layout-options>
       <style />
-      <size maxheight="1200" maxwidth="1400" minheight="1200" minwidth="1400" sizing-mode="fixed" />
+      <size maxheight="900" maxwidth="1400" minheight="900" minwidth="1400" sizing-mode="fixed" />
       <zones>
         <zone name="Total Berita" id="1" x="0" y="0" w="50000" h="33333" />
         <zone name="Total Topik" id="2" x="50000" y="0" w="50000" h="33333" />
@@ -1978,8 +1985,15 @@
       </zones>
     </dashboard>
     <dashboard name="Keyword dan Penulis">
+      <layout-options>
+        <title>
+          <formatted-text>
+            <run bold="true" fontsize="20" fontcolor="#234E70">Keyword dan Penulis</run>
+          </formatted-text>
+        </title>
+      </layout-options>
       <style />
-      <size maxheight="1200" maxwidth="1400" minheight="1200" minwidth="1400" sizing-mode="fixed" />
+      <size maxheight="900" maxwidth="1400" minheight="900" minwidth="1400" sizing-mode="fixed" />
       <zones>
         <zone name="Keyword Setiap Topik" id="1" x="0" y="0" w="50000" h="50000" />
         <zone name="Word Cloud Setiap Topik" id="2" x="50000" y="0" w="50000" h="50000" />
@@ -1988,21 +2002,65 @@
       </zones>
     </dashboard>
     <dashboard name="Eksplorasi Artikel">
+      <layout-options>
+        <title>
+          <formatted-text>
+            <run bold="true" fontsize="20" fontcolor="#234E70">Eksplorasi Artikel</run>
+          </formatted-text>
+        </title>
+      </layout-options>
       <style />
-      <size maxheight="1200" maxwidth="1400" minheight="1200" minwidth="1400" sizing-mode="fixed" />
+      <size maxheight="900" maxwidth="1400" minheight="900" minwidth="1400" sizing-mode="fixed" />
       <zones>
         <zone name="Probabilitas Artikel dan Topik" id="1" x="0" y="0" w="50000" h="100000" />
         <zone name="Daftar Artikel per Topik" id="2" x="50000" y="0" w="50000" h="100000" />
       </zones>
     </dashboard>
     <dashboard name="Evaluasi Model">
+      <layout-options>
+        <title>
+          <formatted-text>
+            <run bold="true" fontsize="20" fontcolor="#234E70">Evaluasi Model</run>
+          </formatted-text>
+        </title>
+      </layout-options>
       <style />
-      <size maxheight="1200" maxwidth="1400" minheight="1200" minwidth="1400" sizing-mode="fixed" />
+      <size maxheight="900" maxwidth="1400" minheight="900" minwidth="1400" sizing-mode="fixed" />
       <zones>
         <zone name="Coherence berdasarkan K" id="1" x="0" y="0" w="50000" h="50000" />
         <zone name="Perplexity berdasarkan K" id="2" x="50000" y="0" w="50000" h="50000" />
         <zone name="Topic Diversity berdasarkan K" id="3" x="0" y="50000" w="50000" h="50000" />
       </zones>
+    </dashboard>
+    <dashboard name="Story Analisis Berita Nusantara TV" type="storyboard">
+      <layout-options>
+        <title>
+          <formatted-text>
+            <run bold="true" fontsize="20" fontcolor="#234E70">Story Analisis Berita Nusantara TV</run>
+          </formatted-text>
+        </title>
+      </layout-options>
+      <style />
+      <size maxheight="1060" maxwidth="1400" minheight="1060" minwidth="1400" />
+      <zones>
+        <zone id="1" type-v2="layout-basic" x="0" y="0" w="100000" h="100000">
+          <zone id="2" type-v2="layout-flow" param="vert" removable="false" x="0" y="0" w="100000" h="100000">
+            <zone id="3" type-v2="title" x="0" y="0" w="100000" h="5000" />
+            <zone id="4" type-v2="flipboard-nav" paired-zone-id="5" fixed-size="105" is-fixed="true" removable="false" x="0" y="5000" w="100000" h="10000" />
+            <zone id="5" type-v2="flipboard" paired-zone-id="4" removable="false" x="0" y="15000" w="100000" h="85000">
+              <flipboard active-id="1" nav-type="caption" show-nav-arrows="true">
+                <story-points>
+                  <story-point id="1" caption="1. Ringkasan: berapa berita dan topik yang ditemukan, serta bagaimana trennya?" captured-sheet="Ringkasan Topik" />
+                  <story-point id="2" caption="2. Interpretasi: kata apa yang membentuk topik dan siapa penulisnya?" captured-sheet="Keyword dan Penulis" />
+                  <story-point id="3" caption="3. Pendalaman: baca artikel dan bandingkan probabilitas setiap topik." captured-sheet="Eksplorasi Artikel" />
+                  <story-point id="4" caption="4. Evaluasi: bandingkan coherence, perplexity, dan keragaman sebelum menilai model." captured-sheet="Evaluasi Model" />
+                </story-points>
+              </flipboard>
+            </zone>
+          </zone>
+        </zone>
+      </zones>
+      <simple-id uuid="{5C4E1AA8-17F4-403B-AB9A-1F62C58846AE}" />
     </dashboard>
   </dashboards>
   <windows source-height="51">
@@ -2067,6 +2125,7 @@
         </viewpoint>
       </viewpoints>
     </window>
+    <window class="dashboard" name="Story Analisis Berita Nusantara TV" maximized="true" />
     <window class="worksheet" name="Total Berita">
       <cards>
         <edge name="right">

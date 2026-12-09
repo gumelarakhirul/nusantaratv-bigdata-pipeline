@@ -9,10 +9,33 @@ BASE_DIR = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(BASE_DIR))
 
 from config.database import get_connection
-from config.article_urls import canonical_url, is_news
+from src.article_urls import canonical_url, is_news
 
 
 INPUT_FILE = BASE_DIR / 'data' / 'bronze' / 'bronze_articles.json'
+
+DDL_FILES = [
+    "staging/01_create_schemas.sql", "staging/02_create_articles.sql",
+    "silver/01_create_articles.sql", "silver/02_create_article_tokens.sql",
+    "silver/03_create_article_processing.sql", "silver/04_add_news_corpus.sql",
+    "gold/01_create_star_schema.sql", "gold/03_create_article_keywords.sql",
+    "gold/04_create_topic_schema.sql", "gold/05_topic_analytics.sql",
+]
+
+
+# Membuat skema dan tabel sesuai urutan dependensinya.
+def initialize_schema():
+    conn = get_connection()
+    try:
+        with conn.cursor() as cursor:
+            for name in DDL_FILES:
+                cursor.execute((BASE_DIR / 'sql' / name).read_text(encoding='utf-8'))
+        conn.commit()
+    except Exception:
+        conn.rollback()
+        raise
+    finally:
+        conn.close()
 
 REQUIRED_FIELDS = ['article_id', 'title', 'content', 'article_url', 'published_at']
 
@@ -22,8 +45,7 @@ def load_bronze_data():
     if not INPUT_FILE.exists():
         raise FileNotFoundError(f'File Bronze tidak ditemukan: {INPUT_FILE}')
 
-    with open(INPUT_FILE, "r", encoding="utf-8") as file:
-        articles = json.load(file)
+    articles = json.loads(INPUT_FILE.read_text(encoding='utf-8'))
 
     if not isinstance(articles, list):
         raise ValueError('Data Bronze harus berupa list artikel.')
@@ -93,21 +115,10 @@ def prepare_article(article):
 
 UPSERT_QUERY = """
 INSERT INTO staging.articles (
-    article_id,
-    title,
-    content,
-    description,
-    category,
-    author,
-    published_at,
-    article_url,
-    crawled_at,
-    word_count, published_time_known
+    article_id, title, content, description, category, author,
+    published_at, article_url, crawled_at, word_count, published_time_known
 )
-VALUES (
-    %s, %s, %s, %s, %s,
-    %s, %s, %s, %s, %s, %s
-)
+VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s)
 ON CONFLICT (article_url)
 DO UPDATE SET
     title = EXCLUDED.title,
@@ -133,9 +144,7 @@ IS DISTINCT FROM
 
 # Memvalidasi artikel unik lalu melakukan sisip atau perbarui ke staging.
 def main():
-    print('=' * 60)
-    print('INGESTION BRONZE JSON -> POSTGRESQL STAGING')
-    print('=' * 60)
+    print('Ingestion: JSON Bronze -> staging Neon')
 
     articles = load_bronze_data()
 
@@ -187,12 +196,10 @@ def main():
             cursor.execute('SELECT COUNT(*) FROM staging.articles')
             total_database = cursor.fetchone()[0]
 
-        print('-' * 60)
         print('INGESTION BERHASIL')
         print(f'Data diproses : {len(valid_articles)}')
         print(f'Total staging : {total_database}')
         print('Tabel         : staging.articles')
-        print('=' * 60)
 
     except Exception:
         connection.rollback()
@@ -203,4 +210,11 @@ def main():
 
 
 if __name__ == "__main__":
-    main()
+    import argparse
+    parser = argparse.ArgumentParser(description='Menyiapkan tabel atau memasukkan artikel Bronze.')
+    parser.add_argument('--initialize', action='store_true', help='Hanya membuat tabel warehouse.')
+    args = parser.parse_args()
+    if args.initialize:
+        initialize_schema()
+    else:
+        main()
