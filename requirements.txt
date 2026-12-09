@@ -2,5 +2,13 @@ beautifulsoup4==4.15.0
 requests==2.34.2
 psycopg2-binary==2.9.13
 python-dotenv==1.2.4
-Sastrawi==1.0.1
-tzdata==2026.5
+tzdata==2026.6
+nlp-id==0.1.24.0
+scikit-learn==1.8.0
+numpy==2.4.4
+scipy==1.17.1
+gensim==4.4.0
+joblib==1.6.0
+pyLDAvis==3.4.1
+matplotlib==3.11.2
+wordcloud==1.9.4

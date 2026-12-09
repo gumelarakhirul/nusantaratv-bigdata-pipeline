@@ -2,3 +2,6 @@
 !docker/
 !docker/airflow.Dockerfile
 !docker/requirements-airflow.txt
+
+!requirements.txt
+!docker/setup_nlp.py

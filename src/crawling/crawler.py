@@ -1,5 +1,8 @@
 """Mengumpulkan URL dan detail berita dengan Requests dan BeautifulSoup."""
 import hashlib
+import logging
+import os
+from urllib.robotparser import RobotFileParser
 import json
 import random
 import re
@@ -17,40 +20,44 @@ from urllib3.util.retry import Retry
 BASE_DIR = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(BASE_DIR))
 from config.database import get_connection
+from config.article_urls import canonical_url, is_news
 
 BASE_URL = 'https://www.nusantaratv.com'
 LOADMORE_URL = BASE_URL + '/loadmore/load_data'
 
-TARGET_ARTICLES = 100
-MAX_BATCHES = 100
-URL_REQUEST_DELAY = 2
+TARGET_ARTICLES = int(os.getenv("CRAWL_TARGET_ARTICLES", "100"))
+MAX_BATCHES = int(os.getenv("CRAWL_MAX_BATCHES", "100"))
+URL_REQUEST_DELAY = float(os.getenv("CRAWL_REQUEST_DELAY", "3"))
+if TARGET_ARTICLES < 1 or MAX_BATCHES < 1 or URL_REQUEST_DELAY < 1:
+    raise ValueError("Target/batch harus positif dan jeda minimal satu detik")
+logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(message)s")
 
-VALID_CATEGORIES = {'news', 'finance', 'sport', 'otomotif', 'tekno', 'showbiz', 'kamutau', 'opini'}
+VALID_CATEGORIES = {'news'}
 
 OUTPUT_DIR = BASE_DIR / 'data' / 'bronze'
 
 
-# Baca ID yang sudah ada di staging dan checkpoint lokal agar tidak diambil ulang.
-def load_existing_ids():
+# Baca URL staging dan checkpoint agar artikel tersimpan tidak diambil ulang.
+def load_existing_urls():
     connection = get_connection()
     try:
         with connection.cursor() as cursor:
             cursor.execute("SELECT to_regclass('staging.articles')")
             if cursor.fetchone()[0] is None:
-                known_ids = set()
+                known_urls = set()
             else:
-                cursor.execute('SELECT article_id FROM staging.articles')
-                known_ids = {row[0] for row in cursor.fetchall()}
+                cursor.execute('SELECT article_url FROM staging.articles')
+                known_urls = {canonical_url(row[0]) for row in cursor.fetchall()}
     finally:
         connection.close()
     checkpoint = OUTPUT_DIR / 'bronze_articles.json'
     if checkpoint.exists():
         articles = json.loads(checkpoint.read_text(encoding='utf-8'))
-        known_ids.update(article['article_id'] for article in articles if article.get('article_id'))
-    return known_ids
+        known_urls.update(canonical_url(article['article_url']) for article in articles if article.get('article_url'))
+    return known_urls
 
 
-# Mengambil URL artikel valid dan membuang duplikasi slug.
+# Mengambil URL news yang valid dan membuang duplikasi URL.
 def extract_articles(html):
     soup = BeautifulSoup(html, 'html.parser')
     articles = {}
@@ -80,9 +87,10 @@ def extract_articles(html):
         if len(title) < 20:
             continue
 
-        article_id = hashlib.sha256(slug.encode('utf-8')).hexdigest()[:16]
+        url = canonical_url(url)
+        article_id = hashlib.sha256(url.encode('utf-8')).hexdigest()[:32]
 
-        articles[slug] = {
+        articles[url] = {
             "article_id": article_id,
             "title": title,
             "category": category,
@@ -114,15 +122,15 @@ def get_next_id(html):
     return str(ids[-1]) if ids else None
 
 
-# Mencari maksimal 100 URL artikel yang belum tersimpan lalu menyimpan JSON Bronze.
+# Mencari URL news yang belum tersimpan sesuai target konfigurasi.
 def collect_urls():
     OUTPUT_DIR.mkdir(parents=True, exist_ok=True)
-    known_ids = load_existing_ids()
-    print(f'Target: {TARGET_ARTICLES} artikel belum tersimpan | ID lama: {len(known_ids)}')
-    session = requests.Session()
+    known_urls = load_existing_urls()
+    print(f'Target: {TARGET_ARTICLES} artikel belum tersimpan | URL lama: {len(known_urls)}')
+    session = create_session()
 
     session.headers.update({
-        "User-Agent": "Mozilla/5.0",
+        "User-Agent": "NusantaraResearchBot/1.0",
         "Referer": BASE_URL + "/news",
         "X-Requested-With": "XMLHttpRequest"
     })
@@ -184,15 +192,14 @@ def collect_urls():
 
         before = len(all_articles)
         all_articles.update({slug: article for slug, article in articles.items()
-                             if article['article_id'] not in known_ids})
+                             if article['article_url'] not in known_urls})
         added = len(all_articles) - before
 
         print('Artikel ditemukan:', len(articles))
         print('Artikel belum tersimpan:', added)
         print('Total unik:', len(all_articles))
 
-        if not articles:
-            print('Tidak ada artikel pada halaman berikutnya.')
+        if not response.text.strip():
             break
 
         next_id = get_next_id(response.text)
@@ -249,17 +256,6 @@ MONTHS = {
     "desember": 12
 }
 
-CATEGORIES = {
-    "news": "News",
-    "finance": "Ekonomi",
-    "sport": "Sport & Bola",
-    "otomotif": "Otomotif",
-    "tekno": "Tekno & Sains",
-    "showbiz": "Show Biz",
-    "kamutau": "Kamu Tau",
-    "opini": "Opini"
-}
-
 
 # Mengambil nilai metadata HTML jika tersedia.
 def get_meta(soup, selector):
@@ -274,7 +270,7 @@ def get_meta(soup, selector):
 
 # Mengubah tanggal berbahasa Indonesia ke ISO dengan zona WIB.
 def parse_date(text):
-    pattern = r"(\d{1,2})\s+([A-Za-z]+)\s+(\d{4})\s+(\d{1,2}):(\d{2})"
+    pattern = r"(\d{1,2})\s+([A-Za-z]+)\s+(\d{4})(?:\s+(\d{1,2}):(\d{2}))?"
 
     match = re.search(pattern, text)
 
@@ -289,7 +285,7 @@ def parse_date(text):
         return None
 
     try:
-        date = datetime(int(year), month_number, int(day), int(hour), int(minute), tzinfo=WIB)
+        date = datetime(int(year), month_number, int(day), int(hour or 0), int(minute or 0), tzinfo=WIB)
 
         return date.isoformat()
 
@@ -347,6 +343,15 @@ def extract_content(soup):
 
 # Menyusun isi dan metadata halaman menjadi satu artikel.
 def parse_article(soup, url):
+    url = canonical_url(url)
+    if not is_news(url):
+        raise ValueError('Kategori URL detail bukan news')
+    canonical = soup.select_one('link[rel=canonical]')
+    if canonical and canonical.get('href') and not is_news(canonical_url(urljoin(url, canonical['href']))):
+        raise ValueError('Canonical halaman detail bukan news')
+    section = get_meta(soup, 'meta[property="article:section"]')
+    if section and section.strip().lower() != 'news':
+        raise ValueError('Metadata kategori detail bukan news')
     # 1. Judul
     title_tag = soup.select_one('h1.post-title')
 
@@ -356,11 +361,26 @@ def parse_article(soup, url):
         title = get_meta(soup, 'meta[property="og:title"]')
 
     # 2. Tanggal dan jam publikasi
-    date_tag = soup.select_one('h2.post-title')
+    date_tag = soup.select_one('h2.post-title, h2.ke-29, time')
 
     date_text = date_tag.get_text(' ', strip=True) if date_tag else ''
 
     published_at = parse_date(date_text)
+    time_known = bool(re.search(r'\d{1,2}:\d{2}', date_text))
+    for candidate in [get_meta(soup, 'meta[property="article:published_time"]'),
+                      get_meta(soup, 'meta[itemprop="datePublished"]'),
+                      date_tag.get('datetime') if date_tag else None]:
+        if candidate:
+            try:
+                stamp = datetime.fromisoformat(candidate.replace('Z', '+00:00'))
+                if stamp.utcoffset() is not None:
+                    published_at = stamp.isoformat()
+                    time_known = True
+                    break
+            except ValueError:
+                pass
+    if published_at and not time_known:
+        logging.info('Sumber hanya menampilkan tanggal, jam publikasi tidak diketahui: %s', url)
 
     # 3. Konten utama
     content = extract_content(soup)
@@ -375,7 +395,7 @@ def parse_article(soup, url):
     parts = urlparse(url).path.strip('/').split('/')
     category_slug = parts[0] if parts else ''
 
-    category = CATEGORIES.get(category_slug, category_slug)
+    category = 'news'
 
     # 7. Jumlah kata
     word_count = len(content.split())
@@ -387,6 +407,7 @@ def parse_article(soup, url):
         "author": author,
         "description": description,
         "published_at": published_at,
+        "published_time_known": time_known,
         "article_url": url,
         "word_count": word_count
     }
@@ -401,8 +422,8 @@ INPUT_FILE = BRONZE_DIR / 'bronze_article_urls.json'
 OUTPUT_FILE = BRONZE_DIR / 'bronze_articles.json'
 ERROR_FILE = BRONZE_DIR / 'scraping_errors.json'
 
-MAX_ARTICLES = 100
-REQUEST_DELAY = 3
+MAX_ARTICLES = TARGET_ARTICLES
+REQUEST_DELAY = URL_REQUEST_DELAY
 CHECKPOINT_EVERY = 5
 
 
@@ -434,12 +455,44 @@ def save_checkpoint(results, errors):
 
 # SESI HTTP DAN PERCOBAAN ULANG
 
+class PoliteSession(requests.Session):
+    # Baca robots sekali per sesi; kegagalan akses tidak diabaikan.
+    def __init__(self):
+        super().__init__()
+        self.robots = None
+        self.last_request = 0.0
+
+    # Terapkan kebijakan robots, jeda, timeout, dan redirect yang diperiksa ulang.
+    def request(self, method, url, **kwargs):
+        if urlparse(url).hostname not in {'www.nusantaratv.com', 'nusantaratv.com'}:
+            raise ValueError('Permintaan ke host di luar Nusantara TV ditolak')
+        if self.robots is None:
+            response = super().request('GET', BASE_URL + '/robots.txt', timeout=(10, 30))
+            if response.status_code != 404:
+                response.raise_for_status()
+            self.robots = RobotFileParser()
+            self.robots.parse(response.text.splitlines() if response.status_code != 404 else [])
+        agent = self.headers.get('User-Agent', '*')
+        if not self.robots.can_fetch(agent, url):
+            raise ValueError('robots.txt melarang akses: ' + url)
+        delay = max(URL_REQUEST_DELAY, self.robots.crawl_delay(agent) or 0)
+        time.sleep(max(0, delay - (time.monotonic() - self.last_request)))
+        kwargs.setdefault('timeout', (10, 30))
+        kwargs['allow_redirects'] = False
+        response = super().request(method, url, **kwargs)
+        self.last_request = time.monotonic()
+        if response.is_redirect:
+            raise ValueError('Redirect perlu diperiksa sebelum crawling: ' + response.headers.get('Location', ''))
+        logging.info('%s %s -> %s', method, url, response.status_code)
+        return response
+
+
 # Menyiapkan sesi HTTP dengan header dan percobaan ulang.
 def create_session():
-    session = requests.Session()
+    session = PoliteSession()
 
     session.headers.update({
-        "User-Agent": "Mozilla/5.0",
+        "User-Agent": "NusantaraResearchBot/1.0",
         "Accept": "text/html,application/xhtml+xml",
         "Accept-Language": "id-ID,id;q=0.9,en;q=0.8"
     })
@@ -452,7 +505,7 @@ def create_session():
         status_forcelist=[
             429, 500, 502, 503, 504
         ],
-        allowed_methods=["GET"],
+        allowed_methods=["GET", "POST"],
         respect_retry_after_header=True
     )
 
@@ -473,13 +526,25 @@ def scrape_details():
         raise FileNotFoundError(f'File URL Bronze tidak ditemukan: {INPUT_FILE}')
     articles = load_json(INPUT_FILE, [])
     existing = load_json(OUTPUT_FILE, [])
+    if OUTPUT_FILE.exists():
+        raw = OUTPUT_FILE.read_bytes()
+        archive = BRONZE_DIR / 'archive' / (hashlib.sha256(raw).hexdigest() + '.json')
+        archive.parent.mkdir(parents=True, exist_ok=True)
+        if not archive.exists():
+            archive.write_bytes(raw)
 
-    results = {item['article_id']: item for item in existing if item.get('article_id')}
+    results = {}
+    for item in existing:
+        if item.get('article_id'):
+            url = canonical_url(item['article_url'])
+            if not any(canonical_url(value['article_url']) == url for value in results.values()):
+                results[item['article_id']] = item
 
     previous_errors = load_json(ERROR_FILE, [])
 
     errors = {item['article_id']: item for item in previous_errors if item.get('article_id')}
 
+    articles = [article for article in articles if is_news(article.get('article_url'), article.get('category'))]
     if not articles:
         if not results:
             raise ValueError('Tidak ada artikel untuk diproses')
@@ -502,7 +567,7 @@ def scrape_details():
             article_id = article['article_id']
             url = article['article_url']
 
-            if article_id in results:
+            if any(canonical_url(value['article_url']) == canonical_url(url) for value in results.values()):
                 print(f'[{index}/{len(target_articles)}] SKIP - sudah tersimpan')
                 continue
 
@@ -531,6 +596,8 @@ def scrape_details():
                 if not parsed["published_at"]:
                     raise ValueError('Tanggal publikasi kosong')
 
+                if not is_news(parsed['article_url'], parsed['category']):
+                    raise ValueError('Kategori detail bukan news')
                 results[article_id] = parsed
 
                 # Hapus error jika sudah berhasil
@@ -550,6 +617,7 @@ def scrape_details():
                 ValueError
             ) as error:
 
+                logging.warning('Detail gagal %s: %s', url, error)
                 errors[article_id] = {
                     "article_id": article_id,
                     "article_url": url,
@@ -575,9 +643,9 @@ def scrape_details():
 
         session.close()
 
-        target_ids = {item['article_id'] for item in target_articles}
-
-        successful = len(target_ids.intersection(results))
+        target_urls = {canonical_url(item['article_url']) for item in target_articles}
+        stored_urls = {canonical_url(item['article_url']) for item in results.values()}
+        successful = len(target_urls.intersection(stored_urls))
 
         print('\n' + '=' * 60)
         print('SCRAPING DETAIL SELESAI')

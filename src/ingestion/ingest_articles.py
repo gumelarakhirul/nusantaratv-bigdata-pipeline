@@ -9,6 +9,7 @@ BASE_DIR = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(BASE_DIR))
 
 from config.database import get_connection
+from config.article_urls import canonical_url, is_news
 
 
 INPUT_FILE = BASE_DIR / 'data' / 'bronze' / 'bronze_articles.json'
@@ -58,6 +59,11 @@ def validate_article(article):
             except ValueError:
                 return (False, f'Format {field} tidak valid')
 
+    if not isinstance(article.get('published_time_known', True), bool):
+        return (False, 'published_time_known harus boolean')
+    if not is_news(article.get('article_url'), article.get('category')):
+        return (False, 'Kategori artikel bukan news')
+
     value = article.get('word_count')
     if value is not None and (
         isinstance(value, bool) or not isinstance(value, int)
@@ -81,6 +87,7 @@ def prepare_article(article):
         article["article_url"],
         article.get("crawled_at"),
         int(article.get("word_count") or 0),
+        article.get("published_time_known", True),
     )
 
 
@@ -95,13 +102,13 @@ INSERT INTO staging.articles (
     published_at,
     article_url,
     crawled_at,
-    word_count
+    word_count, published_time_known
 )
 VALUES (
     %s, %s, %s, %s, %s,
-    %s, %s, %s, %s, %s
+    %s, %s, %s, %s, %s, %s
 )
-ON CONFLICT (article_id)
+ON CONFLICT (article_url)
 DO UPDATE SET
     title = EXCLUDED.title,
     content = EXCLUDED.content,
@@ -112,14 +119,15 @@ DO UPDATE SET
     article_url = EXCLUDED.article_url,
     crawled_at = EXCLUDED.crawled_at,
     word_count = EXCLUDED.word_count,
+    published_time_known = EXCLUDED.published_time_known,
     ingested_at = CURRENT_TIMESTAMP
 WHERE (staging.articles.title, staging.articles.content, staging.articles.description,
        staging.articles.category, staging.articles.author, staging.articles.published_at,
-       staging.articles.article_url, staging.articles.crawled_at, staging.articles.word_count)
+       staging.articles.article_url, staging.articles.crawled_at, staging.articles.word_count, staging.articles.published_time_known)
 IS DISTINCT FROM
       (EXCLUDED.title, EXCLUDED.content, EXCLUDED.description, EXCLUDED.category,
        EXCLUDED.author, EXCLUDED.published_at, EXCLUDED.article_url,
-       EXCLUDED.crawled_at, EXCLUDED.word_count);
+       EXCLUDED.crawled_at, EXCLUDED.word_count, EXCLUDED.published_time_known);
 """
 
 
@@ -134,6 +142,7 @@ def main():
     valid_articles = []
     rejected_articles = []
     seen_ids = set()
+    seen_urls = set()
 
     for index, article in enumerate(articles, start=1):
         is_valid, error = validate_article(article)
@@ -143,6 +152,10 @@ def main():
             continue
 
         article_id = article['article_id']
+        article = dict(article, article_url=canonical_url(article['article_url']), category='news')
+        if article['article_url'] in seen_urls:
+            continue
+        seen_urls.add(article['article_url'])
 
         if article_id in seen_ids:
             rejected_articles.append((index, 'Duplikasi article_id dalam Bronze'))
@@ -159,7 +172,8 @@ def main():
         print(f"[DITOLAK] Artikel #{index}: {error}")
 
     if not valid_articles:
-        raise ValueError('Tidak ada artikel valid untuk dimasukkan')
+        print('Tidak ada artikel news valid untuk dimasukkan; data lama dipertahankan.')
+        return
 
     connection = get_connection()
 

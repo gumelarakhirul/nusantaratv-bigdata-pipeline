@@ -1,6 +1,7 @@
 """Empat DAG berantai. Aktifkan semuanya; jalankan hanya ntv_01_crawling."""
 from datetime import timedelta
 
+import os
 import pendulum
 from airflow.sdk import DAG
 from airflow.providers.standard.operators.bash import BashOperator
@@ -21,7 +22,7 @@ def make_dag(dag_id, modules, downstream=None, schedule=None):
         previous = None
         for task_id, module in modules:
             task = BashOperator(
-                task_id=task_id, bash_command=f"python -m {module}",
+                task_id=task_id, bash_command=f"{os.getenv('PIPELINE_PYTHON', '/opt/pipeline/bin/python')} -m {module}",
                 cwd="/opt/project", execution_timeout=timedelta(hours=6),
                 do_xcom_push=False,
             )
@@ -50,8 +51,9 @@ ingestion = make_dag("ntv_02_ingestion", [
 ], "ntv_03_transformation")
 transformation = make_dag("ntv_03_transformation", [
     ("transform_silver", "src.transformation.transform_silver"),
-    ("transform_gold", "src.transformation.transform_gold"),
 ], "ntv_04_analytics")
 analytics = make_dag("ntv_04_analytics", [
+    ("topic_modeling", "src.analytics.topic_modeling"),
     ("validate_and_export", "src.analytics.export_analytics"),
+    ("visualize_topics", "src.analytics.visualize_topics"),
 ])

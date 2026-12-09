@@ -1,3 +1,4 @@
+-- Query dashboard kategori lama; pipeline LDA memakai view pada 05_topic_analytics.sql.
 
 SELECT
     f.article_id,

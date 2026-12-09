@@ -1,30 +1,49 @@
-"""Memvalidasi warehouse dan menerbitkan CSV Tableau melalui penggantian file atomik."""
+"""Validasi warehouse LDA lalu terbitkan data Tableau dari Gold aktual."""
+import json
 from pathlib import Path
 from config.database import get_connection
 
-BASE_DIR = Path(__file__).resolve().parents[2]
-OUTPUT_DIR = BASE_DIR / 'data' / 'processed'
+OUTPUT_DIR = Path(__file__).resolve().parents[2] / 'data/processed'
+QUERIES = {
+    'nusantaratv_lda_news.csv': 'SELECT * FROM gold.analytics_news ORDER BY model_version,news_id',
+    'nusantaratv_document_topics.csv': 'SELECT * FROM gold.analytics_document_topics ORDER BY model_version,news_id,distribution_topic_index',
+    'nusantaratv_topic_keywords.csv': 'SELECT * FROM gold.analytics_topic_keywords ORDER BY model_version,topic_index,word_rank',
+    'nusantaratv_topics.csv': 'SELECT * FROM gold.analytics_topic_summary ORDER BY model_version,topic_index',
+    'nusantaratv_model_evaluations.csv': 'SELECT * FROM gold.model_evaluations ORDER BY model_version,experiment,n_topics',
+
+}
 CHECKS = {
-    "staging_without_silver": "SELECT COUNT(*) FROM staging.articles s LEFT JOIN silver.articles v USING(article_id) WHERE v.article_id IS NULL",
-    "silver_gold_article_mismatch": "SELECT COUNT(*) FROM silver.articles s FULL JOIN gold.fact_articles f USING(article_id) WHERE s.article_id IS NULL OR f.article_id IS NULL",
-    "keyword_mismatch": "SELECT COUNT(*) FROM silver.article_tokens s FULL JOIN gold.article_keywords g ON s.article_id=g.article_id AND s.token=g.keyword WHERE s.article_id IS NULL OR g.article_id IS NULL OR s.frequency<>g.frequency",
-    "fact_mismatch": "SELECT COUNT(*) FROM silver.articles s JOIN gold.fact_articles f USING(article_id) JOIN gold.dim_category c USING(category_id) LEFT JOIN gold.dim_author a USING(author_id) WHERE s.word_count<>f.word_count OR s.category<>c.category_name OR s.author IS DISTINCT FROM a.author_name OR f.date_id<>TO_CHAR(s.published_at AT TIME ZONE 'Asia/Jakarta','YYYYMMDD')::integer OR f.published_hour<>EXTRACT(HOUR FROM s.published_at AT TIME ZONE 'Asia/Jakarta')",
+    'non_news': """SELECT COUNT(*) FROM gold.fact_news f JOIN silver.articles s ON s.article_id=f.news_id
+        WHERE lower(s.category)<>'news' OR s.article_url NOT LIKE 'https://www.nusantaratv.com/news/%'""",
+    'empty_corpus': 'SELECT COUNT(*) FROM gold.fact_news WHERE cleaned_word_count<=0',
+    'probability_sum': """SELECT COUNT(*) FROM (
+        SELECT f.news_id,f.model_version FROM gold.fact_news f JOIN gold.model_runs m USING(model_version)
+        LEFT JOIN gold.bridge_news_topic b ON b.news_id=f.news_id AND b.model_version=f.model_version
+        GROUP BY f.news_id,f.model_version,m.n_topics
+        HAVING COUNT(b.topic_id)<>m.n_topics OR ABS(COALESCE(SUM(b.probability),0)-1)>1e-8) x""",
+    'dominant_mismatch': """SELECT COUNT(*) FROM gold.fact_news f JOIN gold.bridge_news_topic b
+        ON b.news_id=f.news_id AND b.model_version=f.model_version AND b.topic_id=f.dominant_topic_id
+        WHERE ABS(f.dominant_topic_probability-b.probability)>1e-8 OR b.probability < (
+            SELECT MAX(x.probability) FROM gold.bridge_news_topic x WHERE x.news_id=f.news_id AND x.model_version=f.model_version)""",
+    'duplicate_url': """SELECT COUNT(*) FROM (SELECT s.article_url,f.model_version FROM gold.fact_news f
+        JOIN silver.articles s ON s.article_id=f.news_id GROUP BY s.article_url,f.model_version HAVING COUNT(*)>1) x""",
+    'topic_word_weights': """SELECT COUNT(*) FROM (SELECT topic_id FROM gold.bridge_topic_keyword
+        GROUP BY topic_id HAVING SUM(word_probability)>1.00000001 OR COUNT(*)>15) x""",
 }
 
 
-# Memastikan data Gold terisi dan konsisten dengan sumbernya.
+# Semua pemeriksaan harus lolos sebelum CSV tujuan diganti.
 def validate(cursor):
-    cursor.execute('SELECT COUNT(*) FROM gold.fact_articles')
+    cursor.execute('SELECT COUNT(*) FROM gold.fact_news')
     if cursor.fetchone()[0] == 0:
-        raise ValueError('Gold kosong; ekspor dibatalkan')
+        raise ValueError('Gold LDA kosong; jalankan modeling')
     for name, query in CHECKS.items():
         cursor.execute(query)
-        count = cursor.fetchone()[0]
-        if count:
-            raise ValueError(f'Quality check {name}: {count} baris tidak sesuai')
+        if cursor.fetchone()[0]:
+            raise ValueError('Validasi gagal: ' + name)
 
 
-# Memvalidasi warehouse lalu menerbitkan dua CSV Tableau.
+# Gunakan satu snapshot ekspor dan simpan manifest versi model aktif.
 def main():
     conn = get_connection()
     pending = []
@@ -33,20 +52,22 @@ def main():
         with conn.cursor() as cursor:
             validate(cursor)
             OUTPUT_DIR.mkdir(parents=True, exist_ok=True)
-            queries = {
-                "nusantaratv_analytics.csv": (BASE_DIR / "sql/gold/02_analytics_dataset.sql").read_text(encoding="utf-8").strip().rstrip(";"),
-                "nusantaratv_keywords.csv": "SELECT article_id, keyword, frequency FROM gold.article_keywords ORDER BY article_id, keyword",
-            }
-            for filename, query in queries.items():
+            for filename, query in QUERIES.items():
                 target = OUTPUT_DIR / filename
                 temp = target.with_suffix('.csv.tmp')
                 pending.append((temp, target))
-                with temp.open("w", encoding="utf-8", newline="") as output:
+                with temp.open('w', encoding='utf-8', newline='') as output:
                     cursor.copy_expert(f'COPY ({query}) TO STDOUT WITH CSV HEADER', output)
+            cursor.execute('SELECT model_version FROM gold.model_activation')
+            active = cursor.fetchone()[0]
         conn.commit()
         for temp, target in pending:
             temp.replace(target)
-            print(f'Exported: {target}')
+            print('Exported:', target)
+        manifest = OUTPUT_DIR / 'manifest.json'
+        temp = manifest.with_suffix('.json.tmp')
+        temp.write_text(json.dumps({'active_model_version': active, 'files': list(QUERIES)}, indent=2), encoding='utf-8')
+        temp.replace(manifest)
     except Exception:
         conn.rollback()
         raise
@@ -56,5 +77,5 @@ def main():
         conn.close()
 
 
-if __name__ == "__main__":
+if __name__ == '__main__':
     main()

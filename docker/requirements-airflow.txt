@@ -1,8 +1,2 @@
-# Batasan versi Airflow menentukan dependensi yang sesuai untuk container.
 apache-airflow-providers-standard
-beautifulsoup4
-requests
 psycopg2-binary
-python-dotenv
-Sastrawi==1.0.1
-tzdata
