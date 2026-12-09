@@ -291,7 +291,8 @@ docker/
 src/
   article_urls.py               normalisasi URL dan penyaringan news
 src/crawling/
-  crawler.py                    URL, robots, CSRF, parsing, dan checkpoint
+  crawler.py                    pencarian URL, sesi HTTP, robots, dan retry
+  scraper.py                    pembacaan HTML, detail, dan checkpoint JSON
 src/ingestion/
   ingest_articles.py            validasi dan upsert news berdasarkan URL
 src/transformation/
