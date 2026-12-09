@@ -87,7 +87,10 @@ def extract_articles(html):
         if len(title) < 20:
             continue
 
-        url = canonical_url(url)
+        try:
+            url = canonical_url(url)
+        except ValueError:
+            continue
         article_id = hashlib.sha256(url.encode('utf-8')).hexdigest()[:32]
 
         articles[url] = {
@@ -391,10 +394,7 @@ def parse_article(soup, url):
     # 5. Ringkasan
     description = get_meta(soup, 'meta[name="description"]')
 
-    # 6. Kategori dari URL
-    parts = urlparse(url).path.strip('/').split('/')
-    category_slug = parts[0] if parts else ''
-
+    # Kategori detail sudah divalidasi sebagai news.
     category = 'news'
 
     # 7. Jumlah kata
@@ -534,11 +534,13 @@ def scrape_details():
             archive.write_bytes(raw)
 
     results = {}
+    stored_urls = set()
     for item in existing:
         if item.get('article_id'):
             url = canonical_url(item['article_url'])
-            if not any(canonical_url(value['article_url']) == url for value in results.values()):
+            if url not in stored_urls:
                 results[item['article_id']] = item
+                stored_urls.add(url)
 
     previous_errors = load_json(ERROR_FILE, [])
 

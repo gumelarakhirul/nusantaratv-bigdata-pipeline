@@ -41,6 +41,26 @@ def validate(cursor):
         cursor.execute(query)
         if cursor.fetchone()[0]:
             raise ValueError('Validasi gagal: ' + name)
+    cursor.execute('SELECT model_version FROM gold.model_activation')
+    row = cursor.fetchone()
+    if not row:
+        raise ValueError('Model aktif belum tersedia')
+    active = row[0]
+    cursor.execute('SELECT COUNT(*) FROM gold.fact_news WHERE model_version=%s',(active,))
+    count = cursor.fetchone()[0]
+    if count == 0:
+        raise ValueError('Model aktif belum memiliki artikel')
+    cursor.execute('SELECT COUNT(*) FROM gold.dim_topic WHERE model_version=%s',(active,))
+    topics = cursor.fetchone()[0]
+    cursor.execute("""SELECT COUNT(*) FROM silver.articles s JOIN silver.article_processing p USING(article_id)
+        JOIN gold.model_runs m ON m.preprocessing_signature=p.nlp_signature
+        WHERE m.model_version=%s AND lower(s.category)='news' AND s.cleaned_word_count>0
+        AND NOT EXISTS (SELECT 1 FROM gold.fact_news f WHERE f.news_id=s.article_id AND f.model_version=m.model_version
+                        AND f.content_hash=p.content_hash)""",(active,))
+    pending = cursor.fetchone()[0]
+    if pending:
+        raise ValueError(f'{pending} artikel belum dipetakan pada model aktif')
+    return active, count, topics, pending
 
 
 # Gunakan satu snapshot ekspor dan simpan manifest versi model aktif.
@@ -50,7 +70,7 @@ def main():
     try:
         conn.set_session(readonly=True, isolation_level='REPEATABLE READ')
         with conn.cursor() as cursor:
-            validate(cursor)
+            active, _, _, _ = validate(cursor)
             OUTPUT_DIR.mkdir(parents=True, exist_ok=True)
             for filename, query in QUERIES.items():
                 target = OUTPUT_DIR / filename
@@ -58,8 +78,6 @@ def main():
                 pending.append((temp, target))
                 with temp.open('w', encoding='utf-8', newline='') as output:
                     cursor.copy_expert(f'COPY ({query}) TO STDOUT WITH CSV HEADER', output)
-            cursor.execute('SELECT model_version FROM gold.model_activation')
-            active = cursor.fetchone()[0]
         conn.commit()
         for temp, target in pending:
             temp.replace(target)
@@ -83,21 +101,7 @@ def validate_warehouse():
     try:
         conn.set_session(readonly=True, isolation_level='REPEATABLE READ')
         with conn.cursor() as cursor:
-            validate(cursor)
-            cursor.execute('SELECT model_version FROM gold.model_activation')
-            active = cursor.fetchone()[0]
-            cursor.execute('SELECT COUNT(*) FROM gold.fact_news WHERE model_version=%s',(active,))
-            count = cursor.fetchone()[0]
-            cursor.execute('SELECT COUNT(*) FROM gold.dim_topic WHERE model_version=%s',(active,))
-            topics = cursor.fetchone()[0]
-            cursor.execute("""SELECT COUNT(*) FROM silver.articles s JOIN silver.article_processing p USING(article_id)
-                JOIN gold.model_runs m ON m.preprocessing_signature=p.nlp_signature
-                WHERE m.model_version=%s AND lower(s.category)='news' AND s.cleaned_word_count>0
-                AND NOT EXISTS (SELECT 1 FROM gold.fact_news f WHERE f.news_id=s.article_id AND f.model_version=m.model_version
-                                AND f.content_hash=p.content_hash)""",(active,))
-            pending = cursor.fetchone()[0]
-            if pending:
-                raise ValueError(f'{pending} artikel belum dipetakan pada model aktif')
+            active, count, topics, pending = validate(cursor)
             print(f'VALID: model={active}, artikel={count}, topik={topics}, artikel belum dipetakan={pending}')
     finally:
         conn.close()
