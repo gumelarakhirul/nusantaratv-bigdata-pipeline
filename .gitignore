@@ -71,3 +71,10 @@ node_modules/
 data/models/
 nltk_data/
 data/validation/
+
+# Local configuration and generated files
+!.env.sample
+!.env.template
+*.local.env
+*.p12
+*.pfx

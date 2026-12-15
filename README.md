@@ -1,3 +1,20 @@
+# Nusantara TV News Pipeline
+
+A Python pipeline that collects Nusantara TV news, models topics and prepares PostgreSQL data for Tableau using Apache Airflow.
+
+## Start here
+
+[Open `dags/news_pipeline.py`](dags/news_pipeline.py)
+
+Follow the Airflow DAG to see task dependencies. Review [the database configuration](config/database.py) and [Tableau preparation script](scripts/build_tableau_lda.py) to trace the output.
+
+## Local environment
+
+Review [.env.example](.env.example) and [the Compose services](docker-compose.yml). Set local values in an untracked `.env` file before running `docker compose up -d --build`.
+
+<details>
+<summary>Original project documentation</summary>
+
 # Nusantara TV: Analisis Topik Berita
 
 Proyek ini mengambil berita Nusantara TV, membersihkan teks, menemukan topik
@@ -93,3 +110,5 @@ di folder tersebut. CSV dan file model lokal tidak ikut dibagikan melalui Git.
 
 Penjelasan teknis, metode evaluasi, dan perintah tambahan tersedia di
 [detail pipeline](docs/detail_pipeline.md).
+
+</details>
